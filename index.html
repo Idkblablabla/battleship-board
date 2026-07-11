@@ -1,1 +1,574 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>Battleship Board</title>
 
+<style>
+body {
+    font-family: Arial, sans-serif;
+    background: #f2f2f2;
+    margin: 20px;
+    text-align: center;
+}
+
+h1 {
+    margin-bottom: 10px;
+}
+
+#toolbar {
+    margin: 15px;
+}
+
+button {
+    margin: 4px;
+    padding: 8px 12px;
+    cursor: pointer;
+}
+
+.active {
+    outline: 3px solid black;
+}
+
+#boards {
+    display: flex;
+    justify-content: center;
+    gap: 60px;
+}
+
+.board-container {
+    display: inline-block;
+}
+
+.grid {
+    display: grid;
+    grid-template-columns: 30px repeat(10, 35px);
+    grid-template-rows: 30px repeat(10, 35px);
+    margin-top: 10px;
+}
+
+.cell {
+    width: 35px;
+    height: 35px;
+    border: 1px solid #555;
+    background: white;
+    box-sizing: border-box;
+}
+
+.label {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    font-weight: bold;
+}
+
+.blue {
+    background: blue;
+}
+
+.red {
+    background: red;
+}
+
+.purple {
+    background: purple;
+}
+
+.black {
+    background: black;
+}
+
+#message {
+    margin-top: 15px;
+    height: 25px;
+    font-weight: bold;
+}
+
+#ship-tray {
+    margin-top: 20px;
+}
+
+.ship {
+    display: inline-block;
+    background: #3498db;
+    margin: 5px;
+    padding: 10px;
+    cursor: grab;
+}
+
+</style>
+</head>
+
+<body>
+
+<h1>Battleship Board</h1>
+
+<div id="toolbar">
+    <button data-tool="blank">Blank</button>
+    <button data-tool="ship">Ship</button>
+    <button data-tool="shiphit">Ship Hit</button>
+    <button data-tool="myhit">My Ship Hit</button>
+    <button data-tool="miss">Miss</button>
+</div>
+
+<div id="message"></div>
+
+<div id="boards">
+
+    <div class="board-container">
+        <h2>Enemy Grid</h2>
+        <div id="enemy" class="grid"></div>
+    </div>
+
+    <div class="board-container">
+        <h2>My Grid</h2>
+        <div id="mine" class="grid"></div>
+    </div>
+
+</div>
+
+<div id="ship-tray">
+    <h2>Ships</h2>
+    <div class="ship" draggable="true" data-size="5">Ship 5</div>
+    <div class="ship" draggable="true" data-size="4">Ship 4</div>
+    <div class="ship" draggable="true" data-size="3">Ship 3</div>
+    <div class="ship" draggable="true" data-size="3">Ship 3</div>
+    <div class="ship" draggable="true" data-size="2">Ship 2</div>
+</div>
+
+<script>
+let selectedTool = "blank";
+
+let enemyBoard = Array.from({length:10}, () => Array(10).fill(""));
+let myBoard = Array.from({length:10}, () => Array(10).fill(""));
+
+let ships = [];
+
+const colors = {
+    blank:"",
+    ship:"blue",
+    shiphit:"red",
+    myhit:"purple",
+    miss:"black"
+};
+
+function createGrid(id, boardName) {
+    let grid = document.getElementById(id);
+
+    grid.innerHTML = "";
+
+    grid.appendChild(document.createElement("div"));
+
+    for(let i=0;i<10;i++){
+        let label=document.createElement("div");
+        label.className="label";
+        label.textContent=String.fromCharCode(65+i);
+        grid.appendChild(label);
+    }
+
+    for(let r=0;r<10;r++){
+
+        let rowLabel=document.createElement("div");
+        rowLabel.className="label";
+        rowLabel.textContent=r+1;
+        grid.appendChild(rowLabel);
+
+        for(let c=0;c<10;c++){
+
+            let cell=document.createElement("div");
+            cell.className="cell";
+
+            cell.dataset.row=r;
+            cell.dataset.col=c;
+            cell.dataset.board=boardName;
+
+            cell.onclick=()=>{
+                placeColor(cell);
+            };
+
+            grid.appendChild(cell);
+        }
+    }
+}
+
+function placeColor(cell){
+
+    let board = cell.dataset.board==="enemy" ? enemyBoard : myBoard;
+
+    let row=parseInt(cell.dataset.row);
+    let col=parseInt(cell.dataset.col);
+
+    if(cell.dataset.board==="enemy" && selectedTool==="ship"){
+        return;
+    }
+
+    if(cell.dataset.board==="enemy" && selectedTool==="myhit"){
+        return;
+    }
+
+    if(cell.dataset.board==="mine" && selectedTool==="shiphit"){
+        return;
+    }
+
+    board[row][col]=selectedTool;
+
+    updateCell(cell);
+    save();
+}
+
+function updateCell(cell){
+
+    let row=cell.dataset.row;
+    let col=cell.dataset.col;
+
+    let board=cell.dataset.board==="enemy" ? enemyBoard : myBoard;
+
+    cell.className="cell";
+
+    let color=colors[board[row][col]];
+
+    if(color){
+        cell.classList.add(color);
+    }
+}
+
+document.querySelectorAll("button").forEach(btn=>{
+    btn.onclick=()=>{
+        selectedTool=btn.dataset.tool;
+
+        document.querySelectorAll("button")
+        .forEach(b=>b.classList.remove("active"));
+
+        btn.classList.add("active");
+    };
+});
+
+createGrid("enemy","enemy");
+createGrid("mine","mine");
+
+</script>
+
+<script>
+
+// ---------------- SHIP PLACEMENT ----------------
+
+let draggedShipSize = null;
+let draggedShipElement = null;
+
+document.querySelectorAll(".ship").forEach(ship => {
+
+    ship.addEventListener("dragstart", e => {
+        draggedShipSize = parseInt(ship.dataset.size);
+        draggedShipElement = ship;
+    });
+
+});
+
+
+document.querySelectorAll("#mine .cell").forEach(cell => {
+
+    cell.addEventListener("dragover", e => {
+        e.preventDefault();
+    });
+
+
+    cell.addEventListener("drop", e => {
+
+        if(!draggedShipSize) return;
+
+        let row = parseInt(cell.dataset.row);
+        let col = parseInt(cell.dataset.col);
+
+        let direction = prompt(
+            "Place ship horizontally or vertically?\nType H or V",
+            "H"
+        );
+
+        if(!direction) return;
+
+        direction = direction.toLowerCase();
+
+        let cells = [];
+
+        for(let i=0;i<draggedShipSize;i++){
+
+            let r=row;
+            let c=col;
+
+            if(direction==="v"){
+                r += i;
+            }
+            else{
+                c += i;
+            }
+
+            cells.push([r,c]);
+        }
+
+
+        if(validShip(cells)){
+
+            cells.forEach(pos=>{
+                myBoard[pos[0]][pos[1]]="ship";
+            });
+
+            ships.push({
+                size:draggedShipSize,
+                cells:cells
+            });
+
+            redraw();
+
+            message("Ship placed");
+
+        }
+        else{
+
+            message("Invalid placement");
+
+        }
+
+
+        draggedShipSize=null;
+
+    });
+
+});
+
+
+
+function validShip(cells){
+
+    // outside board
+    for(let cell of cells){
+
+        let r=cell[0];
+        let c=cell[1];
+
+        if(r<0 || r>=10 || c<0 || c>=10){
+            return false;
+        }
+
+
+        // overlap
+        if(myBoard[r][c]!==""){
+            return false;
+        }
+
+    }
+
+
+    // touching check
+    for(let cell of cells){
+
+        let r=cell[0];
+        let c=cell[1];
+
+
+        for(let dr=-1;dr<=1;dr++){
+
+            for(let dc=-1;dc<=1;dc++){
+
+                let nr=r+dr;
+                let nc=c+dc;
+
+
+                if(
+                    nr>=0 &&
+                    nr<10 &&
+                    nc>=0 &&
+                    nc<10
+                ){
+
+                    if(myBoard[nr][nc]==="ship"){
+                        return false;
+                    }
+
+                }
+
+            }
+
+        }
+
+    }
+
+
+    return true;
+
+}
+
+
+
+// redraw all cells
+
+function redraw(){
+
+    document.querySelectorAll(".cell")
+    .forEach(cell=>{
+
+        let board =
+        cell.dataset.board==="enemy"
+        ? enemyBoard
+        : myBoard;
+
+
+        let r=cell.dataset.row;
+        let c=cell.dataset.col;
+
+
+        cell.className="cell";
+
+
+        let color =
+        colors[board[r][c]];
+
+
+        if(color){
+            cell.classList.add(color);
+        }
+
+    });
+
+}
+
+
+
+// message helper
+
+function message(text){
+
+    document.getElementById("message").textContent=text;
+
+    setTimeout(()=>{
+
+        document.getElementById("message").textContent="";
+
+    },2000);
+
+}
+
+
+
+// save data
+
+function save(){
+
+    localStorage.setItem(
+        "enemyBoard",
+        JSON.stringify(enemyBoard)
+    );
+
+    localStorage.setItem(
+        "myBoard",
+        JSON.stringify(myBoard)
+    );
+
+    localStorage.setItem(
+        "ships",
+        JSON.stringify(ships)
+    );
+
+}
+
+
+
+// load data
+
+function load(){
+
+    let e=localStorage.getItem("enemyBoard");
+    let m=localStorage.getItem("myBoard");
+    let s=localStorage.getItem("ships");
+
+
+    if(e){
+        enemyBoard=JSON.parse(e);
+    }
+
+    if(m){
+        myBoard=JSON.parse(m);
+    }
+
+    if(s){
+        ships=JSON.parse(s);
+    }
+
+
+    redraw();
+
+}
+
+
+
+load();
+
+
+</script>
+
+<script>
+
+// ---------------- FINAL SETUP ----------------
+
+// Add reset button functionality if needed later
+// Keep boards saved between visits
+
+window.addEventListener("beforeunload", () => {
+    save();
+});
+
+
+// Make sure the board redraws after loading
+redraw();
+
+
+// Prevent accidental text dragging on grids
+document.querySelectorAll(".cell").forEach(cell => {
+
+    cell.addEventListener("dragstart", e => {
+        e.preventDefault();
+    });
+
+});
+
+
+// Keyboard shortcut: B = blank, S = ship, R = enemy hit,
+// P = my ship hit, M = miss
+
+document.addEventListener("keydown", e => {
+
+    let key=e.key.toLowerCase();
+
+    if(key==="b"){
+        selectedTool="blank";
+    }
+
+    if(key==="s"){
+        selectedTool="ship";
+    }
+
+    if(key==="r"){
+        selectedTool="shiphit";
+    }
+
+    if(key==="p"){
+        selectedTool="myhit";
+    }
+
+    if(key==="m"){
+        selectedTool="miss";
+    }
+
+});
+
+
+// Save whenever the page changes
+
+setInterval(()=>{
+    save();
+},1000);
+
+
+</script>
+
+</body>
+</html>
